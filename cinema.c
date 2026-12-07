@@ -4,7 +4,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
 #ifdef _WIN32
 #include <windows.h>
 #endif
@@ -54,7 +53,7 @@ typedef struct Assento {
 } Assento;
 
 typedef struct {
-    Assento *inicio;
+    Assento cabeca;
     Assento *fim;
 } Fila;
 
@@ -68,13 +67,13 @@ typedef struct {
 
 typedef struct Reserva {
     DadosReserva dados;
-    Assento *assentos;
-    struct Reserva *anterior;
+    Assento cabeca_assentos;
+    struct Reserva *abaixo;
 } Reserva;
 
-static Filme *filmes;
-static Sessao *sessoes;
-static Reserva *reservas;
+static Filme cabeca_filmes;
+static Sessao cabeca_sessoes;
+static Reserva cabeca_reservas;
 static int ultimo_id_reserva;
 
 static void *alocar(size_t tamanho)
@@ -161,7 +160,7 @@ static int ler_preco(int *preco)
 
 static Filme *buscar_filme(int id)
 {
-    for (Filme *filme = filmes; filme; filme = filme->proximo)
+    for (Filme *filme = cabeca_filmes.proximo; filme; filme = filme->proximo)
         if (filme->dados.id == id)
             return filme;
     return NULL;
@@ -169,7 +168,7 @@ static Filme *buscar_filme(int id)
 
 static Sessao *buscar_sessao(int id)
 {
-    for (Sessao *sessao = sessoes; sessao; sessao = sessao->proxima)
+    for (Sessao *sessao = cabeca_sessoes.proxima; sessao; sessao = sessao->proxima)
         if (sessao->dados.id == id)
             return sessao;
     return NULL;
@@ -192,25 +191,27 @@ static void mostrar_filme(const Filme *filme)
 static void cadastrar_filme(void)
 {
     DadosFilme dados = {0};
-    if (filmes && filmes->dados.id == INT_MAX) {
+    Filme *primeiro = cabeca_filmes.proximo;
+    if (primeiro && primeiro->dados.id == INT_MAX) {
         puts("Limite de filmes atingido.");
         return;
     }
     if (!ler_filme(&dados))
         return;
+        
     Filme *filme = alocar(sizeof *filme);
-    dados.id = filmes ? filmes->dados.id + 1 : 1;
+    dados.id = primeiro ? primeiro->dados.id + 1 : 1;
     filme->dados = dados;
-    filme->proximo = filmes;
-    filmes = filme;
+    filme->proximo = primeiro;
+    cabeca_filmes.proximo = filme;
     mostrar_filme(filme);
 }
 
 static void listar_filmes(void)
 {
-    if (!filmes)
+    if (!cabeca_filmes.proximo)
         puts("Nenhum filme cadastrado.");
-    for (Filme *filme = filmes; filme; filme = filme->proximo)
+    for (Filme *filme = cabeca_filmes.proximo; filme; filme = filme->proximo)
         mostrar_filme(filme);
 }
 
@@ -260,11 +261,12 @@ static void mostrar_sessao(const Sessao *sessao)
 
 static void cadastrar_sessao(void)
 {
-    if (!filmes) {
+    if (!cabeca_filmes.proximo) {
         puts("Cadastre um filme primeiro.");
         return;
     }
-    if (sessoes && sessoes->dados.id == INT_MAX) {
+    Sessao *primeira = cabeca_sessoes.proxima;
+    if (primeira && primeira->dados.id == INT_MAX) {
         puts("Limite de sessoes atingido.");
         return;
     }
@@ -281,19 +283,19 @@ static void cadastrar_sessao(void)
         return;
 
     Sessao *sessao = alocar(sizeof *sessao);
-    dados.id = sessoes ? sessoes->dados.id + 1 : 1;
+    dados.id = primeira ? primeira->dados.id + 1 : 1;
     dados.filme = filme->dados.id;
     sessao->dados = dados;
-    sessao->proxima = sessoes;
-    sessoes = sessao;
+    sessao->proxima = primeira;
+    cabeca_sessoes.proxima = sessao;
     mostrar_sessao(sessao);
 }
 
 static void listar_sessoes(void)
 {
-    if (!sessoes)
+    if (!cabeca_sessoes.proxima)
         puts("Nenhuma sessao cadastrada.");
-    for (Sessao *sessao = sessoes; sessao; sessao = sessao->proxima)
+    for (Sessao *sessao = cabeca_sessoes.proxima; sessao; sessao = sessao->proxima)
         mostrar_sessao(sessao);
 }
 
@@ -301,7 +303,7 @@ static Sessao *escolher_sessao(void)
 {
     listar_sessoes();
     int id;
-    if (!sessoes || !ler_inteiro("ID da sessao: ", 1, INT_MAX, &id))
+    if (!cabeca_sessoes.proxima || !ler_inteiro("ID da sessao: ", 1, INT_MAX, &id))
         return NULL;
     Sessao *sessao = buscar_sessao(id);
     if (!sessao)
@@ -335,20 +337,17 @@ static void mostrar_sala(const Sessao *sessao)
 
 static void enfileirar(Fila *fila, Assento *assento)
 {
-    if (fila->fim)
-        fila->fim->proximo = assento;
-    else
-        fila->inicio = assento;
+    fila->fim->proximo = assento;
     fila->fim = assento;
 }
 
 static Assento *desenfileirar(Fila *fila)
 {
-    Assento *assento = fila->inicio;
+    Assento *assento = fila->cabeca.proximo;
     if (assento) {
-        fila->inicio = assento->proximo;
-        if (!fila->inicio)
-            fila->fim = NULL;
+        fila->cabeca.proximo = assento->proximo;
+        if (!fila->cabeca.proximo)
+            fila->fim = &fila->cabeca;
         assento->proximo = NULL;
     }
     return assento;
@@ -377,7 +376,7 @@ static int ler_assento(const Sessao *sessao, const Fila *fila, DadosAssento *dad
             puts("Assento ocupado.");
             continue;
         }
-        Assento *pendente = fila->inicio;
+        Assento *pendente = fila->cabeca.proximo;
         while (pendente && (pendente->dados.linha != linha || pendente->dados.coluna != coluna))
             pendente = pendente->proximo;
         if (pendente) {
@@ -403,7 +402,7 @@ static void comprovante(const Reserva *reserva)
     Sessao *sessao = buscar_sessao(dados->sessao);
     printf("\nComprovante da reserva %d | Cliente: %s\n", dados->id, dados->cliente);
     mostrar_sessao(sessao);
-    for (Assento *assento = reserva->assentos; assento; assento = assento->proximo) {
+    for (Assento *assento = reserva->cabeca_assentos.proximo; assento; assento = assento->proximo) {
         printf("%c%d | %s | ", 'A' + assento->dados.linha, assento->dados.coluna + 1,
                assento->dados.meia ? "Meia" : "Inteira");
         mostrar_valor(valor_assento(sessao, assento));
@@ -414,17 +413,10 @@ static void comprovante(const Reserva *reserva)
     putchar('\n');
 }
 
-static void empilhar(Reserva **pilha, Reserva *reserva)
+static void empilhar(Reserva *reserva)
 {
-    reserva->anterior = *pilha;
-    *pilha = reserva;
-}
-
-static Reserva *desempilhar(Reserva **pilha)
-{
-    Reserva *reserva = *pilha;
-    *pilha = reserva->anterior;
-    return reserva;
+    reserva->abaixo = cabeca_reservas.abaixo;
+    cabeca_reservas.abaixo = reserva;
 }
 
 static void reservar(void)
@@ -449,10 +441,11 @@ static void reservar(void)
         return;
 
     Fila fila = {0};
+    fila.fim = &fila.cabeca;
     for (int i = 0; i < dados.quantidade; i++) {
         DadosAssento posicao;
         if (!ler_assento(sessao, &fila, &posicao)) {
-            while (fila.inicio)
+            while (fila.cabeca.proximo)
                 free(desenfileirar(&fila));
             return;
         }
@@ -462,39 +455,40 @@ static void reservar(void)
     }
 
     Reserva *reserva = alocar(sizeof *reserva);
-    Assento **proximo = &reserva->assentos;
-    while (fila.inicio) {
-        Assento *assento = desenfileirar(&fila);
+    Assento *ultimo = &reserva->cabeca_assentos;
+    Assento *assento;
+    while ((assento = desenfileirar(&fila)) != NULL) {
         sessao->ocupados[assento->dados.linha][assento->dados.coluna] = 1;
         dados.total += valor_assento(sessao, assento);
-        *proximo = assento;
-        proximo = &assento->proximo;
+        ultimo->proximo = assento;
+        ultimo = assento;
     }
     dados.id = ++ultimo_id_reserva;
     dados.sessao = sessao->dados.id;
     reserva->dados = dados;
-    empilhar(&reservas, reserva);
+    empilhar(reserva);
     comprovante(reserva);
 }
 
-static Reserva *escolher_reserva(void)
+static Reserva *no_antes_da_reserva(void)
 {
     int id;
     if (!ler_inteiro("ID da reserva: ", 1, INT_MAX, &id))
         return NULL;
-    Reserva *atual = reservas;
-    while (atual && atual->dados.id != id)
-        atual = atual->anterior;
-    if (!atual)
-        puts("Reserva nao encontrada.");
-    return atual;
+    Reserva *anterior = &cabeca_reservas;
+    while (anterior->abaixo && anterior->abaixo->dados.id != id)
+        anterior = anterior->abaixo;
+    if (anterior->abaixo)
+        return anterior;
+    puts("Reserva nao encontrada.");
+    return NULL;
 }
 
 static void destruir_reserva(Reserva *reserva)
 {
-    while (reserva->assentos) {
-        Assento *assento = reserva->assentos;
-        reserva->assentos = assento->proximo;
+    while (reserva->cabeca_assentos.proximo) {
+        Assento *assento = reserva->cabeca_assentos.proximo;
+        reserva->cabeca_assentos.proximo = assento->proximo;
         free(assento);
     }
     free(reserva);
@@ -502,25 +496,21 @@ static void destruir_reserva(Reserva *reserva)
 
 static void consultar_reserva(void)
 {
-    Reserva *reserva = escolher_reserva();
-    if (reserva)
-        comprovante(reserva);
+    Reserva *anterior = no_antes_da_reserva();
+    if (anterior)
+        comprovante(anterior->abaixo);
 }
 
 static void cancelar_reserva(void)
 {
-    Reserva *reserva = escolher_reserva();
-    if (!reserva)
+    Reserva *anterior = no_antes_da_reserva();
+    if (!anterior)
         return;
-    Reserva *temporarias = NULL;
-    while (reservas != reserva)
-        empilhar(&temporarias, desempilhar(&reservas));
-    desempilhar(&reservas);
-    while (temporarias)
-        empilhar(&reservas, desempilhar(&temporarias));
+    Reserva *reserva = anterior->abaixo;
+    anterior->abaixo = reserva->abaixo;
 
     Sessao *sessao = buscar_sessao(reserva->dados.sessao);
-    for (Assento *assento = reserva->assentos; assento; assento = assento->proximo)
+    for (Assento *assento = reserva->cabeca_assentos.proximo; assento; assento = assento->proximo)
         sessao->ocupados[assento->dados.linha][assento->dados.coluna] = 0;
     destruir_reserva(reserva);
     puts("Reserva cancelada. Assentos liberados.");
@@ -528,18 +518,18 @@ static void cancelar_reserva(void)
 
 static void relatorio(void)
 {
-    if (!sessoes) {
+    if (!cabeca_sessoes.proxima) {
         puts("Nenhuma sessao cadastrada.");
         return;
     }
     long long total = 0;
     int maior_venda = 0;
     Sessao *mais_vendida = NULL;
-    for (Sessao *sessao = sessoes; sessao; sessao = sessao->proxima) {
+    for (Sessao *sessao = cabeca_sessoes.proxima; sessao; sessao = sessao->proxima) {
         int ocupados = total_ocupados(sessao);
         int capacidade = sessao->dados.linhas * sessao->dados.colunas;
         long long faturamento = 0;
-        for (Reserva *reserva = reservas; reserva; reserva = reserva->anterior)
+        for (Reserva *reserva = cabeca_reservas.abaixo; reserva; reserva = reserva->abaixo)
             if (reserva->dados.sessao == sessao->dados.id)
                 faturamento += reserva->dados.total;
         mostrar_sessao(sessao);
@@ -572,18 +562,18 @@ static int salvar_dados(void)
 
     fputs("CIN1", arquivo);
     fwrite(&ultimo_id_reserva, sizeof ultimo_id_reserva, 1, arquivo);
-    for (Filme *filme = filmes; filme; filme = filme->proximo) {
+    for (Filme *filme = cabeca_filmes.proximo; filme; filme = filme->proximo) {
         fputc('F', arquivo);
         fwrite(&filme->dados, sizeof filme->dados, 1, arquivo);
     }
-    for (Sessao *sessao = sessoes; sessao; sessao = sessao->proxima) {
+    for (Sessao *sessao = cabeca_sessoes.proxima; sessao; sessao = sessao->proxima) {
         fputc('S', arquivo);
         fwrite(&sessao->dados, sizeof sessao->dados, 1, arquivo);
     }
-    for (Reserva *reserva = reservas; reserva; reserva = reserva->anterior) {
+    for (Reserva *reserva = cabeca_reservas.abaixo; reserva; reserva = reserva->abaixo) {
         fputc('R', arquivo);
         fwrite(&reserva->dados, sizeof reserva->dados, 1, arquivo);
-        for (Assento *assento = reserva->assentos; assento; assento = assento->proximo)
+        for (Assento *assento = reserva->cabeca_assentos.proximo; assento; assento = assento->proximo)
             fwrite(&assento->dados, sizeof assento->dados, 1, arquivo);
     }
     fputc('X', arquivo);
@@ -603,7 +593,7 @@ static int salvar_dados(void)
     return sucesso;
 }
 
-static int carregar_filme(FILE *arquivo, Filme **destino)
+static int carregar_filme(FILE *arquivo, Filme *ultimo)
 {
     DadosFilme dados;
     if (fread(&dados, sizeof dados, 1, arquivo) != 1 || dados.id < 1 ||
@@ -612,11 +602,11 @@ static int carregar_filme(FILE *arquivo, Filme **destino)
         return 0;
     Filme *filme = alocar(sizeof *filme);
     filme->dados = dados;
-    *destino = filme;
+    ultimo->proximo = filme;
     return 1;
 }
 
-static int carregar_sessao(FILE *arquivo, Sessao **destino)
+static int carregar_sessao(FILE *arquivo, Sessao *ultima)
 {
     DadosSessao dados;
     if (fread(&dados, sizeof dados, 1, arquivo) != 1 || dados.id < 1 ||
@@ -627,11 +617,11 @@ static int carregar_sessao(FILE *arquivo, Sessao **destino)
         return 0;
     Sessao *sessao = alocar(sizeof *sessao);
     sessao->dados = dados;
-    *destino = sessao;
+    ultima->proxima = sessao;
     return 1;
 }
 
-static int carregar_reserva(FILE *arquivo, Reserva **destino)
+static int carregar_reserva(FILE *arquivo, Reserva *ultima)
 {
     DadosReserva dados;
     if (fread(&dados, sizeof dados, 1, arquivo) != 1 || dados.id < 1 ||
@@ -643,8 +633,8 @@ static int carregar_reserva(FILE *arquivo, Reserva **destino)
 
     Reserva *reserva = alocar(sizeof *reserva);
     reserva->dados = dados;
-    *destino = reserva;
-    Assento **proximo = &reserva->assentos;
+    ultima->abaixo = reserva;
+    Assento *ultimo_assento = &reserva->cabeca_assentos;
     int total = 0;
     for (int i = 0; i < dados.quantidade; i++) {
         DadosAssento posicao;
@@ -656,8 +646,8 @@ static int carregar_reserva(FILE *arquivo, Reserva **destino)
         assento->dados = posicao;
         sessao->ocupados[posicao.linha][posicao.coluna] = 1;
         total += valor_assento(sessao, assento);
-        *proximo = assento;
-        proximo = &assento->proximo;
+        ultimo_assento->proximo = assento;
+        ultimo_assento = assento;
     }
     return total == dados.total;
 }
@@ -673,9 +663,9 @@ static int carregar_dados(void)
                   memcmp(cabecalho, "CIN1", sizeof cabecalho) == 0 &&
                   fread(&ultimo_id_reserva, sizeof ultimo_id_reserva, 1, arquivo) == 1 &&
                   ultimo_id_reserva >= 0;
-    Filme **filme = &filmes;
-    Sessao **sessao = &sessoes;
-    Reserva **reserva = &reservas;
+    Filme *ultimo_filme = &cabeca_filmes;
+    Sessao *ultima_sessao = &cabeca_sessoes;
+    Reserva *ultima_reserva = &cabeca_reservas;
     while (sucesso) {
         int tipo = fgetc(arquivo);
         if (tipo == 'X') {
@@ -684,19 +674,19 @@ static int carregar_dados(void)
         }
         switch (tipo) {
             case 'F':
-                sucesso = carregar_filme(arquivo, filme);
+                sucesso = carregar_filme(arquivo, ultimo_filme);
                 if (sucesso)
-                    filme = &(*filme)->proximo;
+                    ultimo_filme = ultimo_filme->proximo;
                 break;
             case 'S':
-                sucesso = carregar_sessao(arquivo, sessao);
+                sucesso = carregar_sessao(arquivo, ultima_sessao);
                 if (sucesso)
-                    sessao = &(*sessao)->proxima;
+                    ultima_sessao = ultima_sessao->proxima;
                 break;
             case 'R':
-                sucesso = carregar_reserva(arquivo, reserva);
+                sucesso = carregar_reserva(arquivo, ultima_reserva);
                 if (sucesso)
-                    reserva = &(*reserva)->anterior;
+                    ultima_reserva = ultima_reserva->abaixo;
                 break;
             default:
                 sucesso = 0;
@@ -708,16 +698,19 @@ static int carregar_dados(void)
 
 static void liberar_dados(void)
 {
-    while (reservas)
-        destruir_reserva(desempilhar(&reservas));
-    while (sessoes) {
-        Sessao *sessao = sessoes;
-        sessoes = sessao->proxima;
+    while (cabeca_reservas.abaixo) {
+        Reserva *reserva = cabeca_reservas.abaixo;
+        cabeca_reservas.abaixo = reserva->abaixo;
+        destruir_reserva(reserva);
+    }
+    while (cabeca_sessoes.proxima) {
+        Sessao *sessao = cabeca_sessoes.proxima;
+        cabeca_sessoes.proxima = sessao->proxima;
         free(sessao);
     }
-    while (filmes) {
-        Filme *filme = filmes;
-        filmes = filme->proximo;
+    while (cabeca_filmes.proximo) {
+        Filme *filme = cabeca_filmes.proximo;
+        cabeca_filmes.proximo = filme->proximo;
         free(filme);
     }
 }
