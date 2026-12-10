@@ -13,101 +13,183 @@ void *alocar(size_t tamanho)
     return memoria;
 }
 
-static Caixa *criar_caixa(void *elem, Caixa *prox)
+void inicializa_lista_filme(ListaFilmes *lista)
 {
-    Caixa *caixa = alocar(sizeof *caixa);
-    caixa->elem = elem;
-    caixa->prox = prox;
-    return caixa;
-}
-
-void inicializa_lista(Lista *lista)
-{
-    lista->prim = criar_caixa(NULL, NULL);
+    lista->prim = alocar(sizeof(CaixaFilme));
+    lista->prim->prox = NULL;
     lista->ult = lista->prim;
     lista->qtde = 0;
 }
 
-void inserir_elemento(Lista *lista, Caixa *anterior, void *elem)
+DadosFilme *inserir_elemento_filme(ListaFilmes *lista, CaixaFilme *anterior, DadosFilme elem)
 {
-    anterior->prox = criar_caixa(elem, anterior->prox);
+    CaixaFilme *nova = alocar(sizeof(CaixaFilme));
+    nova->elem = elem;
+    nova->prox = anterior->prox;
+    anterior->prox = nova;
     if (lista->ult == anterior) {
-        lista->ult = anterior->prox;
+        lista->ult = nova;
     }
     lista->qtde++;
+    return &nova->elem;
 }
 
-void *remover_elemento(Lista *lista, Caixa *anterior)
+void remover_elemento_filme(ListaFilmes *lista, CaixaFilme *anterior)
 {
-    Caixa *caixa = anterior->prox;
+    CaixaFilme *caixa = anterior->prox;
     if (!caixa) {
-        return NULL;
+        return;
     }
-    void *elem = caixa->elem;
     anterior->prox = caixa->prox;
     if (lista->ult == caixa) {
         lista->ult = anterior;
     }
     lista->qtde--;
     free(caixa);
-    return elem;
 }
 
-void *procura_elemento(const Lista *lista, int id, int (*identificador)(const void *))
+void inicializa_lista_sessao(ListaSessoes *lista)
 {
-    for (Caixa *caixa = lista->prim->prox; caixa; caixa = caixa->prox) {
-        if (identificador(caixa->elem) == id) {
-            return caixa->elem;
+    lista->prim = alocar(sizeof(CaixaSessao));
+    lista->prim->prox = NULL;
+    lista->ult = lista->prim;
+    lista->qtde = 0;
+}
+
+Sessao *inserir_elemento_sessao(ListaSessoes *lista, CaixaSessao *anterior, Sessao elem)
+{
+    CaixaSessao *nova = alocar(sizeof(CaixaSessao));
+    nova->elem = elem;
+    nova->prox = anterior->prox;
+    anterior->prox = nova;
+    if (lista->ult == anterior) {
+        lista->ult = nova;
+    }
+    lista->qtde++;
+    return &nova->elem;
+}
+
+void remover_elemento_sessao(ListaSessoes *lista, CaixaSessao *anterior)
+{
+    CaixaSessao *caixa = anterior->prox;
+    if (!caixa) {
+        return;
+    }
+    anterior->prox = caixa->prox;
+    if (lista->ult == caixa) {
+        lista->ult = anterior;
+    }
+    lista->qtde--;
+    free(caixa);
+}
+
+void inicializa_lista_assento(ListaAssentos *lista)
+{
+    lista->prim = alocar(sizeof(CaixaAssento));
+    lista->prim->prox = NULL;
+    lista->ult = lista->prim;
+    lista->qtde = 0;
+}
+
+DadosAssento *inserir_elemento_assento(ListaAssentos *lista, CaixaAssento *anterior, DadosAssento elem)
+{
+    CaixaAssento *nova = alocar(sizeof(CaixaAssento));
+    nova->elem = elem;
+    nova->prox = anterior->prox;
+    anterior->prox = nova;
+    if (lista->ult == anterior) {
+        lista->ult = nova;
+    }
+    lista->qtde++;
+    return &nova->elem;
+}
+
+void remover_elemento_assento(ListaAssentos *lista, CaixaAssento *anterior)
+{
+    CaixaAssento *caixa = anterior->prox;
+    if (!caixa) {
+        return;
+    }
+    anterior->prox = caixa->prox;
+    if (lista->ult == caixa) {
+        lista->ult = anterior;
+    }
+    lista->qtde--;
+    free(caixa);
+}
+
+DadosFilme *procura_elemento_filme(const ListaFilmes *lista, int id)
+{
+    for (CaixaFilme *caixa = lista->prim->prox; caixa; caixa = caixa->prox) {
+        if (caixa->elem.id == id) {
+            return &caixa->elem;
         }
     }
     return NULL;
 }
 
-void CriaFila(Fila *fila)
+Sessao *procura_elemento_sessao(const ListaSessoes *lista, int id)
 {
-    fila->inic = criar_caixa(NULL, NULL);
+    for (CaixaSessao *caixa = lista->prim->prox; caixa; caixa = caixa->prox) {
+        if (caixa->elem.dados.id == id) {
+            return &caixa->elem;
+        }
+    }
+    return NULL;
+}
+
+void CriaFila(FilaAssentos *fila)
+{
+    fila->inic = alocar(sizeof(CaixaAssento));
+    fila->inic->prox = NULL;
     fila->fim = fila->inic;
     fila->qtd = 0;
 }
 
-void enfileira(Fila *fila, void *elem)
+void enfileira(FilaAssentos *fila, DadosAssento elem)
 {
-    fila->fim->prox = criar_caixa(elem, NULL);
-    fila->fim = fila->fim->prox;
+    CaixaAssento *nova = alocar(sizeof(CaixaAssento));
+    nova->elem = elem;
+    nova->prox = NULL;
+    fila->fim->prox = nova;
+    fila->fim = nova;
     fila->qtd++;
 }
 
-void *desemfileira(Fila *fila)
+int desemfileira(FilaAssentos *fila, DadosAssento *elem)
 {
-    Caixa *caixa = fila->inic->prox;
+    CaixaAssento *caixa = fila->inic->prox;
     if (!caixa) {
-        return NULL;
+        return 0;
     }
-    void *elem = caixa->elem;
+    *elem = caixa->elem;
     fila->inic->prox = caixa->prox;
     if (fila->fim == caixa) {
         fila->fim = fila->inic;
     }
     fila->qtd--;
     free(caixa);
-    return elem;
+    return 1;
 }
 
-void push(Pilha *pilha, void *elem)
+void push(PilhaReservas *pilha, Reserva elem)
 {
-    pilha->topo = criar_caixa(elem, pilha->topo);
+    CaixaReserva *nova = alocar(sizeof(CaixaReserva));
+    nova->elem = elem;
+    nova->prox = pilha->topo;
+    pilha->topo = nova;
     pilha->qtd++;
 }
 
-void *pop(Pilha *pilha)
+int pop(PilhaReservas *pilha, Reserva *elem)
 {
-    Caixa *caixa = pilha->topo;
+    CaixaReserva *caixa = pilha->topo;
     if (!caixa) {
-        return NULL;
+        return 0;
     }
-    void *elem = caixa->elem;
+    *elem = caixa->elem;
     pilha->topo = caixa->prox;
     pilha->qtd--;
     free(caixa);
-    return elem;
+    return 1;
 }
