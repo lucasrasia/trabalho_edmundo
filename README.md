@@ -26,11 +26,11 @@ A opção **0** salva os dados em `cinema.dat` na pasta em que o programa foi ex
 
 ## Onde entram as estruturas de dados
 
-- **Lista encadeada (`prim`, `ult`, `qtde`)** guarda filmes, sessões e os assentos de cada reserva confirmada. `inicializa_lista` aloca a caixa vazia, `inserir_elemento` e `remover_elemento` manipulam as caixas, e `procura_elemento` busca filmes e sessões pelo ID.
+- **Lista encadeada (`prim`, `ult`, `qtde`)** guarda filmes, sessões e os assentos de cada reserva confirmada. Há um tipo de lista para cada dado. `inicializa_lista_*` aloca a caixa vazia, `inserir_elemento_*` e `remover_elemento_*` manipulam as caixas, e `procura_elemento_*` busca filmes e sessões pelo ID.
 - **Fila (`inic`, `fim`, `qtd`)** guarda temporariamente os assentos escolhidos. `CriaFila` aloca a caixa vazia, `enfileira` insere no fim e `desemfileira` retira do início. Se você escolher `A2` e depois `A1`, o comprovante mantém essa ordem.
 - **Pilha (`topo`, `qtd`)** guarda as reservas confirmadas e começa com `topo = NULL`. `push` coloca uma nova reserva no topo e `pop` retira a do topo na opção **12**. O cancelamento por ID da opção **10** pode retirar uma reserva do meio da cadeia.
 
-Cada `Caixa` tem um ponteiro `elem` para o dado e um ponteiro `prox` para a próxima caixa. A lista e a fila têm uma caixa vazia criada com `malloc`. A pilha começa sem caixa vazia. Os controles são criados nas funções e passados por parâmetro.
+Cada caixa guarda o próprio dado em `elem`, com o tipo dele, e o ponteiro `prox` para a próxima. Há `CaixaFilme`, `CaixaSessao`, `CaixaAssento` e `CaixaReserva`. A lista e a fila têm uma caixa vazia criada com `malloc`. A pilha começa sem caixa vazia. Os controles são criados nas funções e passados por parâmetro.
 
 ## Arquivos
 
